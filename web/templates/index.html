@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TransacOCR — Transactions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', filename='carbon.css') }}" />
+</head>
+<body data-today="{{ today }}" data-tz="{{ tz_name }}">
+  <!-- Carbon UI Shell Header (48px) -->
+  <header class="cds--header" role="banner">
+    <a class="cds--header__name" href="/">
+      <span class="cds--header__name--prefix">TransacOCR</span>
+      Transactions
+    </a>
+    <div class="cds--header__global" aria-label="Database summary">
+      <div class="cds--header__stat" id="header-stats" aria-live="polite">
+        Loading…
+      </div>
+    </div>
+  </header>
+
+  <main class="cds--main" id="main-content">
+    <!-- Summary KPI Strip -->
+    <section class="cds--kpi-grid" aria-label="Transaction overview">
+      <div class="cds--tile">
+        <div class="cds--tile__label">Total receipts</div>
+        <div class="cds--tile__value" id="kpi-total">—</div>
+      </div>
+      <div class="cds--tile">
+        <div class="cds--tile__label">Clean</div>
+        <div class="cds--tile__value cds--tile__value--success" id="kpi-clean">—</div>
+      </div>
+      <div class="cds--tile">
+        <div class="cds--tile__label">Needs review</div>
+        <div class="cds--tile__value cds--tile__value--warning" id="kpi-review">—</div>
+      </div>
+      <div class="cds--tile">
+        <div class="cds--tile__label">Duplicate / Pending</div>
+        <div class="cds--tile__value cds--tile__value--muted" id="kpi-other">—</div>
+      </div>
+    </section>
+
+    <!-- Carbon Data Table Container -->
+    <section class="cds--data-table-container" aria-labelledby="table-title">
+      <!-- Table Header: Title + Description -->
+      <div class="cds--data-table-header">
+        <h1 class="cds--data-table-header__title" id="table-title">Transactions</h1>
+        <p class="cds--data-table-header__description">
+          Review, filter, multi-sort, and edit parsed e-wallet and bank receipts stored in SQLite.
+        </p>
+      </div>
+
+      <!-- Table Toolbar (48px height, matching default 48px row height) -->
+      <div class="cds--table-toolbar" role="region" aria-label="Data table toolbar">
+        <div class="cds--toolbar-content">
+          <!-- Carbon Toolbar Search -->
+          <div class="cds--search" role="search">
+            <svg class="cds--search-magnifier" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path fill="currentColor" d="M15,14.3L10.7,10c1.9-2.3,1.6-5.8-0.7-7.7S4.2,0.7,2.3,3S0.7,8.8,3,10.7c2,1.7,5,1.7,7,0l4.3,4.3L15,14.3z M2,6.5C2,4,4,2,6.5,2S11,4,11,6.5S9,11,6.5,11S2,9,2,6.5z"/>
+            </svg>
+            <label for="search-input" class="cds--visually-hidden">Search transactions</label>
+            <input
+              id="search-input"
+              class="cds--search-input"
+              type="search"
+              placeholder="Search reference, sender, recipient…"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              id="search-clear"
+              class="cds--search-close"
+              aria-label="Clear search"
+              hidden
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path fill="currentColor" d="M12 4.7L11.3 4 8 7.3 4.7 4 4 4.7 7.3 8 4 11.3 4.7 12 8 8.7 11.3 12 12 11.3 8.7 8z"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Filter Bar Toggle -->
+          <button
+            type="button"
+            id="toggle-filters-btn"
+            class="cds--toolbar-action"
+            aria-expanded="true"
+            aria-controls="filter-bar"
+            title="Toggle filters"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path fill="currentColor" d="M15,2H1V3.4L6,9v5l4-2V9l5-5.6V2z M9,8.6V11.4l-2,1V8.6L2.4,3h11.2L9,8.6z"/>
+            </svg>
+            <span>Filters</span>
+            <span class="cds--badge" id="filter-count-badge" hidden>0</span>
+          </button>
+
+          <!-- Density Toggle -->
+          <button
+            type="button"
+            id="density-btn"
+            class="cds--toolbar-action"
+            aria-pressed="false"
+            title="Toggle compact row height"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path fill="currentColor" d="M2 3h12v1H2zm0 4h12v1H2zm0 4h12v1H2zm0 3h12v1H2z"/>
+            </svg>
+            <span id="density-label">Default</span>
+          </button>
+
+          <!-- Primary Action: Daily Report -->
+          <button type="button" id="open-report-btn" class="cds--btn cds--btn--primary">
+            <span>Daily report</span>
+            <svg class="cds--btn__icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path fill="currentColor" d="M13 7h-2V2H5v5H3l5 5 5-5zM3 13v2h10v-2H3z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Carbon Filter & Sort Controls Panel -->
+      <div class="cds--filter-bar" id="filter-bar" role="region" aria-label="Filters and sorting">
+        <div class="cds--filter-group">
+          <div class="cds--form-item">
+            <label for="filter-date" class="cds--label">Date</label>
+            <input id="filter-date" type="date" class="cds--text-input" />
+          </div>
+
+          <div class="cds--form-item">
+            <label for="filter-provider" class="cds--label">Provider</label>
+            <div class="cds--select-wrapper">
+              <select id="filter-provider" class="cds--select-input">
+                <option value="">All providers</option>
+              </select>
+              <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path fill="currentColor" d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="cds--form-item">
+            <label for="filter-review" class="cds--label">Review status</label>
+            <div class="cds--select-wrapper">
+              <select id="filter-review" class="cds--select-input">
+                <option value="">All statuses</option>
+                <option value="needs_review">Needs review</option>
+                <option value="clean">Clean (No review needed)</option>
+                <option value="duplicate">Duplicate</option>
+                <option value="pending">Unprocessed</option>
+              </select>
+              <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path fill="currentColor" d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Independent Multi-Column Sort Toggles -->
+        <div class="cds--sort-controls" role="group" aria-label="Multi-column sorting">
+          <span class="cds--label">Sort toggles (independent)</span>
+          <div class="cds--sort-controls__row">
+            <button
+              type="button"
+              id="sort-btn-time"
+              class="cds--sort-pill"
+              data-sort-field="time"
+              aria-pressed="false"
+            >
+              <span class="cds--sort-pill__label">Time: Off</span>
+            </button>
+            <button
+              type="button"
+              id="sort-btn-price"
+              class="cds--sort-pill"
+              data-sort-field="price"
+              aria-pressed="false"
+            >
+              <span class="cds--sort-pill__label">Price: Off</span>
+            </button>
+            <button
+              type="button"
+              id="clear-sort-btn"
+              class="cds--btn cds--btn--ghost cds--btn--sm"
+              hidden
+            >
+              Reset sort
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Filter Tags Strip (Carbon pattern) -->
+      <div class="cds--active-filters" id="active-filters" hidden aria-live="polite">
+        <div class="cds--active-filters__tags" id="active-filter-tags"></div>
+        <button type="button" id="clear-all-filters-btn" class="cds--link">
+          Clear all filters
+        </button>
+      </div>
+
+      <!-- Error Notification (hidden unless API fails) -->
+      <div class="cds--inline-notification cds--inline-notification--error" id="table-error" role="alert" hidden>
+        <div class="cds--inline-notification__details">
+          <strong class="cds--inline-notification__title">Unable to load transactions</strong>
+          <span class="cds--inline-notification__subtitle" id="table-error-msg"></span>
+        </div>
+        <button type="button" class="cds--btn cds--btn--ghost cds--btn--sm" id="retry-btn">Retry</button>
+      </div>
+
+      <!-- Data Table Scroll Wrapper -->
+      <div class="cds--data-table-content">
+        <table class="cds--data-table" id="transactions-table">
+          <thead>
+            <tr>
+              <th scope="col" class="cds--table-sort-th" id="th-time" aria-sort="none">
+                <button
+                  type="button"
+                  class="cds--table-sort"
+                  data-sort-field="time"
+                  aria-label="Sort by date and time"
+                >
+                  <span class="cds--table-header-label">Date / Time</span>
+                  <span class="cds--sort-priority" id="priority-time" hidden></span>
+                  <span class="cds--table-sort__icon" id="icon-time" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" class="cds--table-sort-th cds--col-numeric" id="th-price" aria-sort="none">
+                <button
+                  type="button"
+                  class="cds--table-sort cds--table-sort--numeric"
+                  data-sort-field="price"
+                  aria-label="Sort by amount"
+                >
+                  <span class="cds--table-header-label">Amount</span>
+                  <span class="cds--sort-priority" id="priority-price" hidden></span>
+                  <span class="cds--table-sort__icon" id="icon-price" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col"><span class="cds--table-header-label">Provider</span></th>
+              <th scope="col"><span class="cds--table-header-label">Reference number</span></th>
+              <th scope="col"><span class="cds--table-header-label">From</span></th>
+              <th scope="col"><span class="cds--table-header-label">To</span></th>
+              <th scope="col"><span class="cds--table-header-label">Status</span></th>
+              <th scope="col" class="cds--col-actions"><span class="cds--visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="transactions-tbody">
+            <!-- Rendered by app.js -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Carbon Pagination Bar (48px) -->
+      <nav class="cds--pagination" aria-label="Pagination">
+        <div class="cds--pagination__left">
+          <label for="page-size-select" class="cds--pagination__text">Items per page:</label>
+          <div class="cds--select-wrapper cds--select-wrapper--inline">
+            <select id="page-size-select" class="cds--select-input cds--select-input--inline">
+              <option value="15">15</option>
+              <option value="25" selected>25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path fill="currentColor" d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"/>
+            </svg>
+          </div>
+          <span class="cds--pagination__text cds--pagination__range" id="pagination-range">
+            0–0 of 0 items
+          </span>
+        </div>
+        <div class="cds--pagination__right">
+          <span class="cds--pagination__text" id="pagination-pages">Page 1 of 1</span>
+          <button
+            type="button"
+            id="prev-page-btn"
+            class="cds--pagination__button"
+            aria-label="Previous page"
+            disabled
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path fill="currentColor" d="M10 13L5 8l5-5 .7.7L6.4 8l4.3 4.3z"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            id="next-page-btn"
+            class="cds--pagination__button"
+            aria-label="Next page"
+            disabled
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path fill="currentColor" d="M6 13l-.7-.7L9.6 8 5.3 3.7 6 3l5 5z"/>
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </section>
+  </main>
+
+  <!-- Edit Transaction Modal (Carbon Composed Modal) -->
+  <div class="cds--modal" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title" hidden>
+    <div class="cds--modal-container cds--modal-container--lg">
+      <div class="cds--modal-header">
+        <div>
+          <p class="cds--modal-header__label" id="edit-modal-meta">Receipt #</p>
+          <h2 class="cds--modal-header__heading" id="edit-modal-title">Edit transaction</h2>
+        </div>
+        <button type="button" class="cds--modal-close" id="edit-modal-close" aria-label="Close edit modal">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="currentColor" d="M15 5.9L14.1 5 10 9.1 5.9 5 5 5.9 9.1 10 5 14.1 5.9 15 10 10.9 14.1 15 15 14.1 10.9 10z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="cds--modal-content">
+        <div class="cds--inline-notification cds--inline-notification--error" id="edit-error" role="alert" hidden>
+          <div class="cds--inline-notification__details">
+            <strong class="cds--inline-notification__title">Could not save changes</strong>
+            <span class="cds--inline-notification__subtitle" id="edit-error-msg"></span>
+          </div>
+        </div>
+
+        <div class="cds--edit-layout">
+          <!-- Receipt Image Preview Pane -->
+          <div class="cds--receipt-preview" id="edit-image-pane">
+            <div class="cds--receipt-preview__header">
+              <span class="cds--label">Receipt screenshot</span>
+              <a id="edit-image-link" class="cds--link" href="#" target="_blank" rel="noopener" hidden>
+                Open full size
+              </a>
+            </div>
+            <div class="cds--receipt-preview__frame" id="edit-image-frame">
+              <img id="edit-image-img" alt="Receipt screenshot" hidden />
+              <div id="edit-image-empty" class="cds--receipt-preview__empty">
+                No receipt image available on disk.
+              </div>
+            </div>
+            <div class="cds--receipt-preview__meta" id="edit-submitter-meta"></div>
+          </div>
+
+          <!-- Edit Fields Form -->
+          <form id="edit-form" class="cds--edit-form" novalidate>
+            <input type="hidden" id="edit-id" />
+
+            <div class="cds--form-grid">
+              <div class="cds--form-item">
+                <label for="edit-date" class="cds--label">Date (YYYY-MM-DD)</label>
+                <input id="edit-date" name="printed_date" type="date" class="cds--text-input" />
+              </div>
+              <div class="cds--form-item">
+                <label for="edit-time" class="cds--label">Time (24h HH:MM)</label>
+                <input id="edit-time" name="printed_time" type="text" placeholder="14:30" pattern="^([01]\d|2[0-3]):[0-5]\d$" class="cds--text-input cds--mono" />
+              </div>
+            </div>
+
+            <div class="cds--form-grid">
+              <div class="cds--form-item">
+                <label for="edit-amount" class="cds--label">Amount</label>
+                <input id="edit-amount" name="amount" type="text" inputmode="decimal" placeholder="0.00" class="cds--text-input cds--mono" />
+              </div>
+              <div class="cds--form-item">
+                <label for="edit-currency" class="cds--label">Currency</label>
+                <input id="edit-currency" name="currency" type="text" placeholder="PHP" maxlength="8" class="cds--text-input cds--mono" />
+              </div>
+            </div>
+
+            <div class="cds--form-grid">
+              <div class="cds--form-item">
+                <label for="edit-provider" class="cds--label">Provider</label>
+                <div class="cds--select-wrapper">
+                  <select id="edit-provider" name="provider" class="cds--select-input"></select>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <path fill="currentColor" d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cds--form-item">
+                <label for="edit-reference" class="cds--label">Reference number</label>
+                <input id="edit-reference" name="reference_number" type="text" class="cds--text-input cds--mono" />
+              </div>
+            </div>
+
+            <div class="cds--form-item">
+              <label for="edit-sender" class="cds--label">From (Sender)</label>
+              <input id="edit-sender" name="sender_name" type="text" class="cds--text-input" />
+            </div>
+
+            <div class="cds--form-grid">
+              <div class="cds--form-item">
+                <label for="edit-recipient" class="cds--label">To (Recipient name)</label>
+                <input id="edit-recipient" name="recipient_name" type="text" class="cds--text-input" />
+              </div>
+              <div class="cds--form-item">
+                <label for="edit-recipient-account" class="cds--label">Recipient account</label>
+                <input id="edit-recipient-account" name="recipient_account" type="text" class="cds--text-input cds--mono" />
+              </div>
+            </div>
+
+            <div class="cds--form-grid">
+              <div class="cds--form-item">
+                <label for="edit-txn-status" class="cds--label">Transfer status</label>
+                <div class="cds--select-wrapper">
+                  <select id="edit-txn-status" name="txn_status" class="cds--select-input">
+                    <option value="successful">successful</option>
+                    <option value="pending">pending</option>
+                    <option value="failed">failed</option>
+                    <option value="unknown">unknown</option>
+                  </select>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <path fill="currentColor" d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cds--form-item">
+                <label for="edit-outcome" class="cds--label">Review outcome</label>
+                <div class="cds--select-wrapper">
+                  <select id="edit-outcome" name="outcome" class="cds--select-input">
+                    <option value="auto">Auto-recompute from fields</option>
+                    <option value="clean">Clean (Reviewed)</option>
+                    <option value="needs_review">Needs review</option>
+                    <option value="duplicate">Duplicate</option>
+                  </select>
+                  <svg class="cds--select__arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <path fill="currentColor" d="M8 11L3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="cds--form-helper" id="edit-reasons-hint"></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="cds--modal-footer">
+        <button type="button" class="cds--btn cds--btn--secondary" id="edit-cancel-btn">Cancel</button>
+        <button type="submit" form="edit-form" class="cds--btn cds--btn--primary" id="edit-save-btn">
+          Save changes
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daily Report Modal -->
+  <div class="cds--modal" id="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-modal-title" hidden>
+    <div class="cds--modal-container">
+      <div class="cds--modal-header">
+        <div>
+          <p class="cds--modal-header__label">End-of-day report ({{ tz_name }})</p>
+          <h2 class="cds--modal-header__heading" id="report-modal-title">Generate &amp; extract daily report</h2>
+        </div>
+        <button type="button" class="cds--modal-close" id="report-modal-close" aria-label="Close report modal">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path fill="currentColor" d="M15 5.9L14.1 5 10 9.1 5.9 5 5 5.9 9.1 10 5 14.1 5.9 15 10 10.9 14.1 15 15 14.1 10.9 10z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="cds--modal-content">
+        <div class="cds--report-controls">
+          <div class="cds--form-item">
+            <label for="report-date-input" class="cds--label">Report date</label>
+            <input id="report-date-input" type="date" class="cds--text-input" value="{{ today }}" />
+          </div>
+          <button type="button" class="cds--btn cds--btn--tertiary" id="report-refresh-btn">
+            Generate preview
+          </button>
+        </div>
+
+        <div class="cds--inline-notification cds--inline-notification--error" id="report-error" role="alert" hidden>
+          <div class="cds--inline-notification__details">
+            <strong class="cds--inline-notification__title">Could not generate report</strong>
+            <span class="cds--inline-notification__subtitle" id="report-error-msg"></span>
+          </div>
+        </div>
+
+        <div id="report-preview" class="cds--report-preview">
+          <div class="cds--report-stats">
+            <div class="cds--report-stat">
+              <span class="cds--label">Total (PHP)</span>
+              <strong id="report-total" class="cds--mono">₱0.00</strong>
+            </div>
+            <div class="cds--report-stat">
+              <span class="cds--label">Clean transactions</span>
+              <strong id="report-count" class="cds--mono">0</strong>
+            </div>
+            <div class="cds--report-stat">
+              <span class="cds--label">Needs review</span>
+              <strong id="report-review-count" class="cds--mono">0</strong>
+            </div>
+          </div>
+
+          <div class="cds--report-section">
+            <div class="cds--report-section__header">
+              <span class="cds--label">Formatted report text</span>
+              <button type="button" class="cds--link" id="report-copy-btn">Copy text</button>
+            </div>
+            <pre class="cds--code-snippet" id="report-message-pre">Loading…</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="cds--modal-footer">
+        <button type="button" class="cds--btn cds--btn--secondary" id="report-close-btn">Close</button>
+        <a id="report-download-link" class="cds--btn cds--btn--primary" href="#" download>
+          <span>Download CSV</span>
+          <svg class="cds--btn__icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path fill="currentColor" d="M13 7h-2V2H5v5H3l5 5 5-5zM3 13v2h10v-2H3z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Carbon Toast Notification Region -->
+  <div class="cds--toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
